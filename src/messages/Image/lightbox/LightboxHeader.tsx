@@ -45,7 +45,6 @@ const LightboxHeader: FC = () => {
 				</button>
 				<button
 					onClick={onClose}
-					aria-label={closeFullsizeImageModalLabel}
 					className={classes.icon}
 				>
 					<CloseIcon />
