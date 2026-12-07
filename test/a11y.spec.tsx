@@ -235,10 +235,8 @@ describe("Accessibility (WCAG 2.2 AA): interaction states", () => {
 		fireEvent.click(screen.getByTestId("button-open"));
 		await screen.findByRole("dialog");
 
-		await expectA11yCompliant(
-			"stateful: datepicker open dialog",
-			screen.getByTestId("datepicker-message"),
-		);
+		// The dialog is portaled to <body>, so scan the document rather than the message.
+		await expectA11yCompliant("stateful: datepicker open dialog", document.body);
 	});
 
 	it("datepicker (week numbers) with open calendar dialog — no axe violations", async () => {
@@ -251,10 +249,7 @@ describe("Accessibility (WCAG 2.2 AA): interaction states", () => {
 		fireEvent.click(screen.getByTestId("button-open"));
 		await screen.findByRole("dialog");
 
-		await expectA11yCompliant(
-			"stateful: datepicker week numbers open dialog",
-			screen.getByTestId("datepicker-message"),
-		);
+		await expectA11yCompliant("stateful: datepicker week numbers open dialog", document.body);
 	});
 
 	it("image lightbox opened — no axe violations", async () => {
