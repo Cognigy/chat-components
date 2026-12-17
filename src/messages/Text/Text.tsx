@@ -24,6 +24,20 @@ interface TextProps {
 	ignoreLiveRegion?: boolean;
 }
 
+/**
+ * Removes the leading whitespace of a message, also when it spans several chunks.
+ * Webchat splits an output on "\n", so "\n\nText" arrives as ["\n", "\n", "Text"] and
+ * becomes ["", "", "Text"]. Chunks are emptied, not removed: StreamingTextAnimation
+ * tracks its progress by chunk index, and it finishes empty chunks at once (CGY-54183).
+ */
+const trimLeadingWhitespace = (chunks: string[]) => {
+	const firstTextIndex = chunks.findIndex(chunk => chunk.trimStart() !== "");
+	return chunks.map((chunk, index) => {
+		if (firstTextIndex === -1 || index < firstTextIndex) return "";
+		return index === firstTextIndex ? chunk.trimStart() : chunk;
+	});
+};
+
 const stripTrailingMarkdownDelimiter = (text: string) => {
 	const delimiter = text.at(-1);
 	if (!delimiter || !"*_~`<".includes(delimiter)) return text;
@@ -103,7 +117,7 @@ const Text: FC<TextProps> = props => {
 
 	content = shouldTrimLeadingSpaces
 		? Array.isArray(content)
-			? content.map((c, index) => (index === 0 ? c.trimStart() : c))
+			? trimLeadingWhitespace(content)
 			: content.trimStart()
 		: content;
 
