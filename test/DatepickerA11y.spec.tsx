@@ -16,7 +16,7 @@ const openDialog = async (
 ) => {
 	fireEvent.click(getByTestId("button-open"));
 	await findByRole("dialog");
-	return screen.getByTestId("datepicker-message");
+	return screen.getByRole("dialog");
 };
 
 // The single roving-focus day cell (tabindex="0").
@@ -862,7 +862,7 @@ describe("CGY-30559 - AM/PM control (APG spinbutton)", () => {
 		pressKey(" ");
 		expect(amPmValue(amPm)).toBe(initial);
 		expect(document.activeElement).toBe(amPm);
-		expect(root.querySelector('[role="dialog"]')).toBeInTheDocument();
+		expect(root).toBeInTheDocument();
 	});
 
 	it("Escape from the AM/PM control still closes the dialog and returns focus to the trigger", async () => {
