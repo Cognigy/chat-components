@@ -735,6 +735,132 @@ describe("Text Component", () => {
 			},
 		);
 
+		// With collateStreamedOutputs off, Webchat splits a bot output on "\n", so
+		// "\n\nWe are open" arrives as ["\n", "\n", "We are open"]. Trimming only the first
+		// chunk left it empty, an empty chunk was never typed out, and the message never
+		// reported "done": progressive rendering then hid every later output (CGY-54183).
+		describe("output that starts with a line break (CGY-54183)", () => {
+			test.each([
+				{
+					chunks: ["\n", "\n", "We are open Monday to Saturday."],
+					expected: "We are open Monday to Saturday.",
+				},
+				{
+					chunks: [" ", "\n", "Here are your options:"],
+					expected: "Here are your options:",
+				},
+				{ chunks: ["\t", "\n", "Track a parcel"], expected: "Track a parcel" },
+				{ chunks: ["\n", "Here are your options:"], expected: "Here are your options:" },
+			])(
+				"shows the text without the leading whitespace and reports done for $chunks",
+				async ({ chunks, expected }) => {
+					for (const renderMarkdown of [true, false]) {
+						vi.useFakeTimers();
+						const onSetMessageAnimated = vi.fn();
+						const { container, unmount } = renderStreamingText(
+							chunks,
+							renderMarkdown,
+							onSetMessageAnimated,
+						);
+
+						await advanceCharacters(expected.length + 10);
+						const bubbleText = container.querySelector(
+							renderMarkdown ? ".markdown" : "p",
+						);
+						expect(bubbleText?.textContent, `renderMarkdown: ${renderMarkdown}`).toBe(
+							expected,
+						);
+						expect(onSetMessageAnimated).toHaveBeenCalledWith("streaming-text", "done");
+						unmount();
+						vi.useRealTimers();
+					}
+				},
+			);
+
+			test("reports done for a message whose chunks are all whitespace", async () => {
+				vi.useFakeTimers();
+				const onSetMessageAnimated = vi.fn();
+				renderStreamingText(["  ", "\n"], false, onSetMessageAnimated);
+
+				await advanceCharacters(5);
+				expect(onSetMessageAnimated).toHaveBeenCalledWith("streaming-text", "done");
+			});
+
+			test("types a chunk added after leading whitespace-only chunks", async () => {
+				vi.useFakeTimers();
+				const onSetMessageAnimated = vi.fn();
+				const { container, renderText } = renderStreamingText(
+					["\n"],
+					false,
+					onSetMessageAnimated,
+					undefined,
+					false,
+				);
+
+				await advanceCharacters(5);
+				renderText(["\n", "Late text"], "start", true);
+				await advanceCharacters(20);
+				expect(container.querySelector("p")?.textContent).toBe("Late text");
+				expect(onSetMessageAnimated).toHaveBeenCalledWith("streaming-text", "done");
+			});
+
+			test("keeps leading whitespace when collateStreamedOutputs is on", async () => {
+				vi.useFakeTimers();
+				const onSetMessageAnimated = vi.fn();
+				const { container } = render(
+					<Message
+						message={
+							{
+								id: "collated",
+								source: "bot",
+								text: ["First part.", "\n", "\n", "Second part."],
+								animationState: "start",
+								finishReason: "stop",
+							} as unknown as IStreamingMessage
+						}
+						config={
+							{
+								settings: {
+									behavior: {
+										progressiveMessageRendering: true,
+										collateStreamedOutputs: true,
+									},
+								},
+							} as IWebchatConfig
+						}
+						onSetMessageAnimated={onSetMessageAnimated}
+					/>,
+				);
+
+				await advanceCharacters(40);
+				expect(container.querySelector("p")?.textContent).toBe(
+					"First part.\n\nSecond part.",
+				);
+				expect(onSetMessageAnimated).toHaveBeenCalledWith("collated", "done");
+			});
+		});
+
+		test("StreamingTextAnimation finishes an empty chunk and goes on to the next", async () => {
+			vi.useFakeTimers();
+			const onTextUpdate = vi.fn();
+			const onSetMessageAnimated = vi.fn();
+			render(
+				<StreamingTextAnimation
+					content={["", "ok"]}
+					messageId="empty-chunk"
+					animationState="start"
+					finishReason="stop"
+					renderTypingText={false}
+					onTextUpdate={onTextUpdate}
+					onSetMessageAnimated={onSetMessageAnimated}
+				/>,
+			);
+
+			await advanceCharacters(5);
+			expect(onTextUpdate).toHaveBeenLastCalledWith("ok");
+			expect(onSetMessageAnimated).toHaveBeenCalledWith("empty-chunk", "done");
+		});
+
 		test("renders partial inline code and raw HTML without exposing incomplete tags", async () => {
 			vi.useFakeTimers();
 			const { container } = renderStreamingText("`code` <b>bold</b>");

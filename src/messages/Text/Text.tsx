@@ -4,7 +4,7 @@ import { useLiveRegion, useMessageContext } from "../hooks";
 import ChatBubble from "../../common/ChatBubble";
 import { plainTextToHtml, replaceUrlsWithHTMLanchorElem } from "src/utils";
 import { useSanitize } from "src/sanitize";
-import { IStreamingMessage } from "../types";
+import { IStreamingMessage, IWebchatConfig } from "../types";
 import classes from "./Text.module.css";
 import StreamingTextAnimation from "./StreamingTextAnimation";
 import Markdown from "react-markdown";
@@ -23,6 +23,35 @@ interface TextProps {
 	) => void;
 	ignoreLiveRegion?: boolean;
 }
+
+/**
+ * Removes the leading whitespace of a message, also when it spans several chunks.
+ * Webchat splits an output on "\n", so "\n\nText" arrives as ["\n", "\n", "Text"] and
+ * becomes ["", "", "Text"]. Chunks are emptied, not removed: StreamingTextAnimation
+ * tracks its progress by chunk index, and it finishes empty chunks at once (CGY-54183).
+ */
+const trimLeadingWhitespace = (chunks: string[]) => {
+	const firstTextIndex = chunks.findIndex(chunk => chunk.trimStart() !== "");
+	return chunks.map((chunk, index) => {
+		if (firstTextIndex === -1 || index < firstTextIndex) return "";
+		return index === firstTextIndex ? chunk.trimStart() : chunk;
+	});
+};
+
+/**
+ * Bot and engagement outputs lose their leading whitespace unless streamed outputs are
+ * collated: then each output is a message of its own, and a chunk's leading space or
+ * line break only separated it from the previous chunk.
+ */
+const trimOutputLeadingWhitespace = (
+	content: string | string[],
+	source: string | undefined,
+	config: IWebchatConfig | undefined,
+) => {
+	const isOutput = source === "bot" || source === "engagement";
+	if (!isOutput || config?.settings?.behavior?.collateStreamedOutputs) return content;
+	return Array.isArray(content) ? trimLeadingWhitespace(content) : content.trimStart();
+};
 
 const stripTrailingMarkdownDelimiter = (text: string) => {
 	const delimiter = text.at(-1);
@@ -97,15 +126,7 @@ const Text: FC<TextProps> = props => {
 	const source = message?.source;
 	let content = props.content || text || "";
 
-	const collateStreamedOutputs = config?.settings?.behavior?.collateStreamedOutputs;
-	const shouldTrimLeadingSpaces =
-		!collateStreamedOutputs && (source === "bot" || source === "engagement");
-
-	content = shouldTrimLeadingSpaces
-		? Array.isArray(content)
-			? content.map((c, index) => (index === 0 ? c.trimStart() : c))
-			: content.trimStart()
-		: content;
+	content = trimOutputLeadingWhitespace(content, source, config);
 
 	const shouldAnimate =
 		(message as IStreamingMessage)?.animationState === "start" ||
