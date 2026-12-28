@@ -89,10 +89,19 @@ const StreamingTextAnimation: FC<StreamingTextAnimationProps> = ({
 	 */
 	useEffect(() => {
 		if (animationQueue.length === 0) return;
+
+		// An empty chunk has nothing to type. Finish it at once: the typing effect below
+		// skips empty text, so the chunk would never complete and the message would never
+		// report "done" (CGY-54183).
+		if (animationQueue[0] === "") {
+			if (!animationComplete) setAnimationComplete(true);
+			return;
+		}
+
 		if (currentAnimatedText === animationQueue[0]) return;
 
 		setCurrentAnimatedText(animationQueue[0]);
-	}, [animationQueue, currentAnimatedText]);
+	}, [animationQueue, currentAnimatedText, animationComplete]);
 
 	/**
 	 * Type out `currentAnimatedText` one character at a time.
