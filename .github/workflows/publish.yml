@@ -17,16 +17,19 @@ on:
                 type: string
 
 permissions:
-    id-token: write # Required for npm trusted publishing (OIDC)
     contents: read
 
 jobs:
     build:
         runs-on: ubuntu-latest
+        outputs:
+            sha: ${{ steps.commit.outputs.sha }}
         steps:
             - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
               with:
                   ref: refs/tags/${{ inputs.tag }}
+            - id: commit
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             - uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3.9.1
               with:
                   node-version: 24.x
@@ -37,10 +40,13 @@ jobs:
         needs: build
         runs-on: ubuntu-latest
         environment: npm
+        permissions:
+            id-token: write # Required for npm trusted publishing (OIDC)
+            contents: read
         steps:
             - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
               with:
-                  ref: refs/tags/${{ inputs.tag }}
+                  ref: ${{ needs.build.outputs.sha }}
                   fetch-depth: 0
             - name: Verify the tag is on main
               env:
