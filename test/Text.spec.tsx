@@ -587,6 +587,24 @@ describe("Text Component", () => {
 			);
 		});
 
+		test.each([
+			["Look: ![a cat](https://example.com/cat.png) done"],
+			["**Look: ![a cat](https://example.com/cat.png)** done"],
+			["[![a cat](https://example.com/cat.png)](https://example.com) done"],
+		])("renders the image in %s only once its URL is complete", async text => {
+			vi.useFakeTimers();
+			const { container } = renderStreamingText(text);
+			const srcs = new Set<string | null>();
+
+			for (let index = 0; index < text.length + 3; index++) {
+				await advanceCharacters(1);
+				container
+					.querySelectorAll(".markdown img")
+					.forEach(image => srcs.add(image.getAttribute("src")));
+			}
+			expect([...srcs]).toEqual(["https://example.com/cat.png"]);
+		});
+
 		test("keeps an unfinished URL inside inline code as code", async () => {
 			vi.useFakeTimers();
 			const { container } = renderStreamingText(
