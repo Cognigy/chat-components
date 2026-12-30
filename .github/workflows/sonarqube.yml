@@ -39,7 +39,7 @@ jobs:
               if: always()
               run: npm run coverage
 
-            - uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
+            - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
               if: always() && hashFiles('coverage/lcov.info') != ''
               env:
                   SONAR_TOKEN: ${{ secrets.NICE_SONAR_TOKEN }}
