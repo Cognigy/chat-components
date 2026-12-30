@@ -245,9 +245,9 @@ const Text: FC<TextProps> = props => {
 							),
 						// remend gives an image whose URL is still being typed a placeholder
 						// URL. Render nothing until the real URL is complete, not a broken image.
-						img: ({ node: _node, alt, ...props }) =>
+						img: ({ node: _node, ...props }) =>
 							props.src === INCOMPLETE_IMAGE_PLACEHOLDER ? null : (
-								<img alt={alt} {...props} />
+								<img {...props} alt={props.alt} />
 							),
 						p: ({ node: _node, children, ...props }) => (
 							<p {...props}>

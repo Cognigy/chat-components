@@ -603,6 +603,9 @@ describe("Text Component", () => {
 					.forEach(image => srcs.add(image.getAttribute("src")));
 			}
 			expect([...srcs]).toEqual(["https://example.com/cat.png"]);
+			expect(container.querySelector(".markdown img")?.outerHTML).toBe(
+				'<img src="https://example.com/cat.png" alt="a cat">',
+			);
 		});
 
 		test("keeps an unfinished URL inside inline code as code", async () => {
