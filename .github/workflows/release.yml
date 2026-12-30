@@ -9,11 +9,6 @@ on:
 # GITHUB_TOKEN instead of a hand-managed PAT removes the yearly-expiry failure
 # mode that broke v0.78.0: the RELEASE_ACTION_TOKEN PAT expired ~1 year after it
 # was set, and the release step failed with "Bad credentials".
-#
-# A release created by GITHUB_TOKEN does NOT emit a `release: published` event,
-# so publish.yml deliberately triggers on the tag push itself rather than on the
-# release. Do not "fix" publish.yml back to `release: published` without also
-# reverting this token change, or publishing will silently stop.
 permissions:
     contents: write
 

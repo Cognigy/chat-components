@@ -54,13 +54,11 @@ If the bump fails the dom-compat "FIX_VERSION" guard test, the skip block in
 
 `git push --tags`
 
-This will trigger the GitHub Action to create a release on GitHub and will publish the package to npm.
+This creates the release on GitHub. The tag has to be on a commit of `main`.
 
-Both `release.yml` and `publish.yml` trigger on the tag push itself. Creating a
-GitHub release by hand does **not** publish to npm — if a publish run fails, re-run
-it against the existing tag instead:
+Then publish it to npm:
 
-`gh workflow run publish.yml --ref <tag>`
+`gh workflow run publish.yml --ref main -f tag=v1.2.3`
 
-Dispatch against a tag ref (e.g. `v1.2.3`), never a branch. Publishing is guarded
-to `refs/tags/v*` and will skip on anything else.
+The publish job runs in the `npm` environment, which only accepts `main`, and it
+refuses a tag that is not on `main`. If a run fails, start it again the same way.
