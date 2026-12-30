@@ -1,4 +1,14 @@
-import { FC, useState, KeyboardEvent, useMemo, useRef, useEffect } from "react";
+import {
+	FC,
+	useState,
+	KeyboardEvent,
+	useMemo,
+	useRef,
+	useEffect,
+	useLayoutEffect,
+	CSSProperties,
+} from "react";
+import { createPortal } from "react-dom";
 import classes from "./DatePicker.module.css";
 import classnames from "classnames";
 import Flatpickr from "react-flatpickr";
@@ -23,6 +33,8 @@ const DatePicker: FC = () => {
 	const openButtonRef = useRef<HTMLButtonElement>(null);
 	const datePickerRef = useRef<HTMLDivElement>(null);
 	const headingRef = useRef<HTMLElement>(null);
+	const anchorRef = useRef<HTMLDivElement>(null);
+	const [dialogBox, setDialogBox] = useState<CSSProperties>();
 
 	const datePickerHeading = useRandomId("webchatDatePickerHeading");
 
@@ -33,6 +45,44 @@ const DatePicker: FC = () => {
 		if (showPicker) {
 			headingRef.current?.focus();
 		}
+	}, [showPicker]);
+
+	// The dialog is portaled to <body> so it is not trapped in an ancestor stacking context
+	// (a consumer's `isolate` or `transform`), where floating tooltips paint over it. It still
+	// covers the same box as when rendered in place: the containing block of the message.
+	// Measured before paint and re-measured while open, so it follows resize and scroll.
+	useLayoutEffect(() => {
+		if (!showPicker) return;
+
+		const measure = () => {
+			const containingBlock = anchorRef.current?.offsetParent;
+
+			if (containingBlock instanceof HTMLElement && containingBlock !== document.body) {
+				const rect = containingBlock.getBoundingClientRect();
+				setDialogBox({
+					top: rect.top + containingBlock.clientTop,
+					left: rect.left + containingBlock.clientLeft,
+					width: containingBlock.clientWidth,
+					height: containingBlock.clientHeight,
+				});
+			} else {
+				setDialogBox({
+					top: 0,
+					left: 0,
+					width: window.innerWidth,
+					height: window.innerHeight,
+				});
+			}
+		};
+
+		measure();
+		window.addEventListener("resize", measure);
+		window.addEventListener("scroll", measure, true);
+
+		return () => {
+			window.removeEventListener("resize", measure);
+			window.removeEventListener("scroll", measure, true);
+		};
 	}, [showPicker]);
 
 	if (!message?.data?._plugin || message.data._plugin.type !== "date-picker") return;
@@ -120,7 +170,7 @@ const DatePicker: FC = () => {
 		config?.settings?.customTranslations?.ariaLabels?.closeDatePicker || "Close date-picker";
 
 	return (
-		<div data-testid="datepicker-message">
+		<div data-testid="datepicker-message" ref={anchorRef}>
 			<PrimaryButton
 				onClick={handleOpen}
 				disabled={shouldBeDisabled}
@@ -132,77 +182,83 @@ const DatePicker: FC = () => {
 			>
 				{openText}
 			</PrimaryButton>
-			{showPicker && (
-				/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- standard
-				   ARIA modal pattern: the keydown listener on the role="dialog" container implements
-				   the dialog's focus trap and Escape handling (APG dialog-modal), not a click target. */
-				<div
-					ref={datePickerRef}
-					id={`webchat-plugin-date-picker-${message.id}`}
-					className={classnames(classes.wrapper, "webchat-plugin-date-picker")}
-					onKeyDown={handleKeyDown}
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby={datePickerHeading}
-				>
+			{showPicker &&
+				createPortal(
+					/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- standard
+					   ARIA modal pattern: the keydown listener on the role="dialog" container implements
+					   the dialog's focus trap and Escape handling (APG dialog-modal), not a click target. */
 					<div
-						className={classnames(classes.header, "webchat-plugin-date-picker-header")}
+						ref={datePickerRef}
+						id={`webchat-plugin-date-picker-${message.id}`}
+						className={classnames(classes.wrapper, "webchat-plugin-date-picker")}
+						style={dialogBox && { position: "fixed", ...dialogBox }}
+						onKeyDown={handleKeyDown}
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby={datePickerHeading}
 					>
-						<span className={classes.left}></span>
-						<span className={classes.center}>
-							<Typography
-								ref={headingRef}
-								tabIndex={-1}
-								variant="h2-semibold"
-								component="h4"
-								className="webchat-list-template-header-title"
-								id={datePickerHeading}
-							>
-								{eventName || "Calendar"}
-							</Typography>
-						</span>
-						<button
-							onClick={handleClose}
-							aria-label={closeDatePickerLabel}
-							className={classes.right}
-							data-testid="button-close"
+						<div
+							className={classnames(
+								classes.header,
+								"webchat-plugin-date-picker-header",
+							)}
 						>
-							<CloseIcon />
-						</button>
-					</div>
+							<span className={classes.left}></span>
+							<span className={classes.center}>
+								<Typography
+									ref={headingRef}
+									tabIndex={-1}
+									variant="h2-semibold"
+									component="h4"
+									className="webchat-list-template-header-title"
+									id={datePickerHeading}
+								>
+									{eventName || "Calendar"}
+								</Typography>
+							</span>
+							<button
+								onClick={handleClose}
+								aria-label={closeDatePickerLabel}
+								className={classes.right}
+								data-testid="button-close"
+							>
+								<CloseIcon />
+							</button>
+						</div>
 
-					<div className={classes.contentWrapper}>
-						<div
-							className={classnames(
-								classes.content,
-								"webchat-plugin-date-picker-content",
-							)}
-						>
-							<Flatpickr
-								onChange={handleOnChange}
-								onReady={handleOnChange}
-								options={options}
-							/>
-						</div>
-						<div
-							className={classnames(
-								classes.footer,
-								"webchat-plugin-date-picker-footer",
-								hasTime && classes.hasTime,
-								hasNoCalendar && classes.noCalendar,
-							)}
-						>
-							<PrimaryButton
-								onClick={handleSubmit}
-								disabled={!currentDate}
-								data-testid="button-submit"
+						<div className={classes.contentWrapper}>
+							<div
+								className={classnames(
+									classes.content,
+									"webchat-plugin-date-picker-content",
+								)}
 							>
-								{submitText}
-							</PrimaryButton>
+								<Flatpickr
+									onChange={handleOnChange}
+									onReady={handleOnChange}
+									options={options}
+								/>
+							</div>
+							<div
+								className={classnames(
+									classes.footer,
+									"webchat-plugin-date-picker-footer",
+									hasTime && classes.hasTime,
+									hasNoCalendar && classes.noCalendar,
+								)}
+							>
+								<PrimaryButton
+									onClick={handleSubmit}
+									disabled={!currentDate}
+									data-testid="button-submit"
+								>
+									{submitText}
+								</PrimaryButton>
+							</div>
 						</div>
-					</div>
-				</div>
-			)}
+					</div>,
+					document.body,
+				)}
 		</div>
 	);
 };

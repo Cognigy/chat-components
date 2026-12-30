@@ -19,7 +19,7 @@ const openDialog = async (
 ) => {
 	fireEvent.click(getByTestId("button-open"));
 	await findByRole("dialog");
-	return screen.getByTestId("datepicker-message");
+	return screen.getByRole("dialog");
 };
 
 describe("Message Datepicker", () => {
@@ -68,7 +68,7 @@ describe("Message Datepicker", () => {
 		expect(submitButton).toBeDisabled();
 
 		// no date is selected by default
-		const input = screen.getByTestId("datepicker-message").querySelector(".flatpickr-input");
+		const input = screen.getByRole("dialog").querySelector(".flatpickr-input");
 		expect(input).toHaveValue("");
 
 		// click today cell in calendar (day cells use a spoken label with weekday, e.g.
@@ -84,7 +84,7 @@ describe("Message Datepicker", () => {
 
 		// interact time inputs
 		const timeContainerArrowDown = screen
-			.getByTestId("datepicker-message")
+			.getByRole("dialog")
 			.querySelector(".flatpickr-time .arrowDown");
 		expect(timeContainerArrowDown).toBeInTheDocument();
 		fireEvent.click(timeContainerArrowDown as Element);
@@ -111,9 +111,7 @@ describe("Message Datepicker", () => {
 		expect(await findByRole("dialog")).toBeInTheDocument();
 
 		// time inputs are missing
-		const timeContainer = screen
-			.getByTestId("datepicker-message")
-			.querySelector(".flatpickr-time");
+		const timeContainer = screen.getByRole("dialog").querySelector(".flatpickr-time");
 		expect(timeContainer).not.toBeInTheDocument();
 
 		// tomorrow date is selected by default (day cells use a spoken label with weekday; a
@@ -122,7 +120,7 @@ describe("Message Datepicker", () => {
 		const tomorrowCell = getByLabelText(`${tomorrowSpoken}, selected`);
 		expect(tomorrowCell).toHaveClass("selected");
 		const tomorrow = moment().add(1, "days").locale("en").format("MM/DD/YYYY");
-		const input = screen.getByTestId("datepicker-message").querySelector(".flatpickr-input");
+		const input = screen.getByRole("dialog").querySelector(".flatpickr-input");
 		expect(input).toHaveValue(tomorrow);
 
 		// day before yesterday is disabled
