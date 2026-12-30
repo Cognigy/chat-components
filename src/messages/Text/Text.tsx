@@ -10,7 +10,7 @@ import StreamingTextAnimation from "./StreamingTextAnimation";
 import Markdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
-import remend from "remend";
+import remend, { INCOMPLETE_IMAGE_PLACEHOLDER } from "remend";
 
 interface TextProps {
 	content?: string | string[];
@@ -242,6 +242,12 @@ const Text: FC<TextProps> = props => {
 								<a target="_blank" rel="noreferrer" {...props}>
 									{children}
 								</a>
+							),
+						// remend gives an image whose URL is still being typed a placeholder
+						// URL. Render nothing until the real URL is complete, not a broken image.
+						img: ({ node: _node, ...props }) =>
+							props.src === INCOMPLETE_IMAGE_PLACEHOLDER ? null : (
+								<img {...props} alt={props.alt} />
 							),
 						p: ({ node: _node, children, ...props }) => (
 							<p {...props}>
